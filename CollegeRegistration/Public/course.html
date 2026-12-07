@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Courses · College Registration</title>
+
+    <!-- Bootstrap CSS first, then our own CSS so it can override Bootstrap -->
+    <link href="bootstrap.min.css" rel="stylesheet" />
+    <link href="course.css" rel="stylesheet" />
+  </head>
+
+  <body class="bg-body-tertiary">
+    <div class="container">
+      <main>
+
+        <!-- Page header -->
+        <div class="py-5 text-center">
+          <h1 class="h2">College Registration System</h1>
+          <p class="lead">Course Management: add, find, edit and delete courses, and view faculty schedules.</p>
+        </div>
+
+        <!-- ===== ADD NEW COURSE (POST) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Add New Course</h4>
+
+            <form id="add-form">
+              <div class="row g-3">
+
+                <div class="col-sm-6">
+                  <label for="add-course-number" class="form-label">Course number</label>
+                  <!-- required: the browser will not submit the form if this field is empty -->
+                  <input type="text" class="form-control" id="add-course-number" placeholder="CMP335" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="add-course-name" class="form-label">Course name</label>
+                  <input type="text" class="form-control" id="add-course-name" placeholder="Full-Stack Web Development" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="add-faculty-id" class="form-label">Faculty ID</label>
+                  <!-- type="number" with min="1" only accepts whole numbers from 1 -->
+                  <input type="number" class="form-control" id="add-faculty-id" min="1" placeholder="Enter a faculty ID" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="add-enrollment-limit" class="form-label">Enrollment limit</label>
+                  <input type="number" class="form-control" id="add-enrollment-limit" min="1" placeholder="25" required />
+                </div>
+
+              </div>
+
+              <button class="btn btn-primary mt-4" type="submit">Add Course</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- ===== FIND COURSE BY ID (GET by id) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Find Course by ID</h4>
+
+            <form id="search-form">
+              <label for="search-id" class="form-label">Course ID</label>
+
+              <!-- input-group joins the field and the button in one line -->
+              <div class="input-group">
+                <input type="number" class="form-control" id="search-id" min="1" placeholder="Enter a course ID" required />
+                <button class="btn btn-secondary" type="submit">Find</button>
+              </div>
+            </form>
+
+            <!-- The course found (or the "not found" message) will be shown here -->
+            <div id="search-result" class="mt-3"></div>
+          </div>
+        </div>
+
+        <!-- ===== FACULTY SCHEDULE (GET courses by faculty ID) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Faculty Schedule</h4>
+
+            <form id="schedule-form">
+              <label for="schedule-faculty-id" class="form-label">Faculty ID</label>
+
+              <div class="input-group">
+                <input type="number" class="form-control" id="schedule-faculty-id" min="1" placeholder="Enter a faculty ID" required />
+                <button class="btn btn-secondary" type="submit">Show Schedule</button>
+              </div>
+            </form>
+
+            <!-- Faculty name, "no courses" or "not found" message -->
+            <p id="schedule-message" class="mt-3"></p>
+
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>Course ID</th>
+                    <th>Course number</th>
+                    <th>Course name</th>
+                    <th>Enrollment limit</th>
+                    <th>Faculty</th>
+                  </tr>
+                </thead>
+
+                <!-- JavaScript fills this tbody with the courses of the selected faculty member -->
+                <tbody id="schedule"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== EDIT COURSE (PUT) ===== -->
+        <div id="edit-section" class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Edit Course</h4>
+
+            <form id="edit-form">
+              <!-- Hidden field: stores the ID of the course being edited -->
+              <input type="hidden" id="edit-id" />
+
+              <div class="row g-3">
+
+                <div class="col-sm-6">
+                  <label for="edit-course-number" class="form-label">Course number</label>
+                  <input type="text" class="form-control" id="edit-course-number" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="edit-course-name" class="form-label">Course name</label>
+                  <input type="text" class="form-control" id="edit-course-name" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="edit-faculty-id" class="form-label">Faculty ID</label>
+                  <input type="number" class="form-control" id="edit-faculty-id" min="1" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="edit-enrollment-limit" class="form-label">Enrollment limit</label>
+                  <input type="number" class="form-control" id="edit-enrollment-limit" min="1" required />
+                </div>
+
+              </div>
+
+              <button class="btn btn-primary mt-4" type="submit">Save Changes</button>
+              <!-- type="button" so Cancel does not submit the form -->
+              <button class="btn btn-outline-secondary mt-4" type="button" id="cancel-button">Cancel</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- ===== ALL COURSES (GET all + DELETE) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">All Courses</h4>
+
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Course number</th>
+                    <th>Course name</th>
+                    <th>Faculty ID</th>
+                    <th>Enrollment limit</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <!-- JavaScript fills this tbody with one row per course from GET /api/courses -->
+                <tbody id="courses"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </main>
+
+      <footer class="my-5 pt-5 text-body-secondary text-center">
+        <p class="mb-1">&copy; 2026 College Registration System</p>
+      </footer>
+    </div>
+
+    <!-- Bootstrap JS first, then our own JS -->
+    <script src="bootstrap.bundle.min.js"></script>
+    <script src="course.js"></script>
+  </body>
+</html>

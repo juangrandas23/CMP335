@@ -1,0 +1,9 @@
+/* Limit the page width so the form does not stretch too wide (from Bootstrap Checkout) */
+.container {
+  max-width: 960px;
+}
+
+/* Hide the edit form until the user clicks an Edit button */
+#edit-section {
+  display: none;
+}
