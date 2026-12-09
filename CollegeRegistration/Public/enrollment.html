@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Enrollments · College Registration</title>
+
+    <!-- Bootstrap CSS first, then our own CSS so it can override Bootstrap -->
+    <link href="bootstrap.min.css" rel="stylesheet" />
+    <link href="enrollment.css" rel="stylesheet" />
+  </head>
+
+  <body class="bg-body-tertiary">
+    <div class="container">
+      <main>
+
+        <!-- Page header -->
+        <div class="py-5 text-center">
+          <h1 class="h2">College Registration System</h1>
+          <p class="lead">Enrollment Management: enroll students in courses and view schedules and rosters.</p>
+        </div>
+
+        <!-- ===== ADD NEW ENROLLMENT (POST) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Add New Enrollment</h4>
+
+            <form id="add-form">
+              <div class="row g-3">
+
+                <div class="col-sm-6">
+                  <label for="add-student-id" class="form-label">Student ID</label>
+                  <!-- required + type="number" with min="1": only whole numbers from 1 -->
+                  <input type="number" class="form-control" id="add-student-id" min="1" placeholder="Enter a student ID" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="add-course-id" class="form-label">Course ID</label>
+                  <input type="number" class="form-control" id="add-course-id" min="1" placeholder="Enter a course ID" required />
+                </div>
+
+              </div>
+
+              <button class="btn btn-primary mt-4" type="submit">Enroll Student</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- ===== FIND ENROLLMENT BY ID (GET by id) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Find Enrollment by ID</h4>
+
+            <form id="search-form">
+              <label for="search-id" class="form-label">Enrollment ID</label>
+
+              <!-- input-group joins the field and the button in one line -->
+              <div class="input-group">
+                <input type="number" class="form-control" id="search-id" min="1" placeholder="Enter an enrollment ID" required />
+                <button class="btn btn-secondary" type="submit">Find</button>
+              </div>
+            </form>
+
+            <!-- The enrollment found (or the "not found" message) will be shown here -->
+            <div id="search-result" class="mt-3"></div>
+          </div>
+        </div>
+
+        <!-- ===== STUDENT SCHEDULE (GET courses by student ID) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Student Schedule</h4>
+
+            <form id="student-schedule-form">
+              <label for="student-schedule-id" class="form-label">Student ID</label>
+
+              <div class="input-group">
+                <input type="number" class="form-control" id="student-schedule-id" min="1" placeholder="Enter a student ID" required />
+                <button class="btn btn-secondary" type="submit">Show Schedule</button>
+              </div>
+            </form>
+
+            <!-- Student name, "no courses" or "not found" message -->
+            <p id="student-schedule-message" class="mt-3"></p>
+
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>Enrollment ID</th>
+                    <th>Course ID</th>
+                    <th>Course number</th>
+                    <th>Course name</th>
+                  </tr>
+                </thead>
+
+                <!-- JavaScript fills this tbody with the courses of the selected student -->
+                <tbody id="student-schedule"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== COURSE ROSTER (GET students by course ID) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Course Roster</h4>
+
+            <form id="course-roster-form">
+              <label for="course-roster-id" class="form-label">Course ID</label>
+
+              <div class="input-group">
+                <input type="number" class="form-control" id="course-roster-id" min="1" placeholder="Enter a course ID" required />
+                <button class="btn btn-secondary" type="submit">Show Roster</button>
+              </div>
+            </form>
+
+            <!-- Course name, "no students" or "not found" message -->
+            <p id="course-roster-message" class="mt-3"></p>
+
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>Enrollment ID</th>
+                    <th>Student ID</th>
+                    <th>Student name</th>
+                    <th>Email</th>
+                  </tr>
+                </thead>
+
+                <!-- JavaScript fills this tbody with the students of the selected course -->
+                <tbody id="course-roster"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== FACULTY ROSTER (GET students by faculty ID) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Faculty Roster</h4>
+
+            <form id="faculty-roster-form">
+              <label for="faculty-roster-id" class="form-label">Faculty ID</label>
+
+              <div class="input-group">
+                <input type="number" class="form-control" id="faculty-roster-id" min="1" placeholder="Enter a faculty ID" required />
+                <button class="btn btn-secondary" type="submit">Show Roster</button>
+              </div>
+            </form>
+
+            <!-- Faculty name, "no students" or "not found" message -->
+            <p id="faculty-roster-message" class="mt-3"></p>
+
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>Course number</th>
+                    <th>Course name</th>
+                    <th>Student ID</th>
+                    <th>Student name</th>
+                  </tr>
+                </thead>
+
+                <!-- JavaScript fills this tbody with the students in the selected faculty member's courses -->
+                <tbody id="faculty-roster"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== EDIT ENROLLMENT (PUT) ===== -->
+        <div id="edit-section" class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">Edit Enrollment</h4>
+
+            <form id="edit-form">
+              <!-- Hidden field: stores the ID of the enrollment being edited -->
+              <input type="hidden" id="edit-id" />
+
+              <div class="row g-3">
+
+                <div class="col-sm-6">
+                  <label for="edit-student-id" class="form-label">Student ID</label>
+                  <input type="number" class="form-control" id="edit-student-id" min="1" required />
+                </div>
+
+                <div class="col-sm-6">
+                  <label for="edit-course-id" class="form-label">Course ID</label>
+                  <input type="number" class="form-control" id="edit-course-id" min="1" required />
+                </div>
+
+              </div>
+
+              <button class="btn btn-primary mt-4" type="submit">Save Changes</button>
+              <!-- type="button" so Cancel does not submit the form -->
+              <button class="btn btn-outline-secondary mt-4" type="button" id="cancel-button">Cancel</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- ===== ALL ENROLLMENTS (GET all + DELETE) ===== -->
+        <div class="card shadow-sm mb-4">
+          <div class="card-body">
+            <h4 class="mb-3">All Enrollments</h4>
+
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>Enrollment ID</th>
+                    <th>Student ID</th>
+                    <th>Course ID</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+
+                <!-- JavaScript fills this tbody with one row per enrollment from GET /api/enrollments -->
+                <tbody id="enrollments"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </main>
+
+      <footer class="my-5 pt-5 text-body-secondary text-center">
+        <p class="mb-1">&copy; 2026 College Registration System</p>
+      </footer>
+    </div>
+
+    <!-- Bootstrap JS first, then our own JS -->
+    <script src="bootstrap.bundle.min.js"></script>
+    <script src="enrollment.js"></script>
+  </body>
+</html>

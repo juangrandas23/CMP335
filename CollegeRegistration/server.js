@@ -183,16 +183,31 @@ app.delete('/api/students/:id', (req, res) => {
             return res.status(404).send("Student not found");
         }
 
-        // Step 2: the student exists, so now it is safe to delete it
-        let sql = "DELETE FROM student WHERE student_id = ?";
+        // Step 2: check if the student is enrolled in any course
+        let enrollmentSql = "SELECT * FROM enrollment WHERE student_id = ?";
 
-        con.query(sql, [req.params.id], function(err, result) {
+        con.query(enrollmentSql, [req.params.id], function(err, enrollmentResult) {
 
             if (err) {
                 return res.status(500).send("Database error");
             }
 
-            res.send("Student deleted successfully");
+            // Block the delete if the student has at least one enrollment
+            if (enrollmentResult.length > 0) {
+                return res.status(400).send("Cannot delete student: enrolled in one or more courses");
+            }
+
+            // Step 3: no enrollments, so now it is safe to delete
+            let sql = "DELETE FROM student WHERE student_id = ?";
+
+            con.query(sql, [req.params.id], function(err, result) {
+
+                if (err) {
+                    return res.status(500).send("Database error");
+                }
+
+                res.send("Student deleted successfully");
+            });
         });
     });
 });
@@ -345,16 +360,31 @@ app.delete('/api/faculty/:id', (req, res) => {
             return res.status(404).send("Faculty not found");
         }
 
-        // Step 2: the faculty member exists, so now it is safe to delete it
-        let sql = "DELETE FROM faculty WHERE faculty_id = ?";
+        // Step 2: Faculty Deletion Guard - check if the faculty member is assigned to any course
+        let courseSql = "SELECT * FROM course WHERE faculty_id = ?";
 
-        con.query(sql, [req.params.id], function(err, result) {
+        con.query(courseSql, [req.params.id], function(err, courseResult) {
 
             if (err) {
                 return res.status(500).send("Database error");
             }
 
-            res.send("Faculty deleted successfully");
+            // Block the delete if at least one course uses this faculty member
+            if (courseResult.length > 0) {
+                return res.status(400).send("Cannot delete faculty member: assigned to one or more courses");
+            }
+
+            // Step 3: no courses assigned, so now it is safe to delete
+            let sql = "DELETE FROM faculty WHERE faculty_id = ?";
+
+            con.query(sql, [req.params.id], function(err, result) {
+
+                if (err) {
+                    return res.status(500).send("Database error");
+                }
+
+                res.send("Faculty deleted successfully");
+            });
         });
     });
 });
@@ -562,10 +592,169 @@ app.put('/api/courses/:id', (req, res) => {
     });
 });
 
-// DELETE - Remove a faculty member by faculty ID
-app.delete('/api/faculty/:id', (req, res) => {
+// DELETE - Remove a course by course ID
+app.delete('/api/courses/:id', (req, res) => {
 
-    // Step 1: look for the faculty member first to make sure the ID exists
+    // Step 1: look for the course first to make sure the ID exists
+    let checkSql = "SELECT * FROM course WHERE course_id = ?";
+
+    con.query(checkSql, [req.params.id], function(err, checkResult) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        // Stop here if no course has this ID, so the DELETE never runs
+        if (checkResult.length === 0) {
+            return res.status(404).send("Course not found");
+        }
+
+        // Step 2: check if any student is enrolled in this course
+        let enrollmentSql = "SELECT * FROM enrollment WHERE course_id = ?";
+
+        con.query(enrollmentSql, [req.params.id], function(err, enrollmentResult) {
+
+            if (err) {
+                return res.status(500).send("Database error");
+            }
+
+            // Block the delete if the course has at least one enrollment
+            if (enrollmentResult.length > 0) {
+                return res.status(400).send("Cannot delete course: one or more students are enrolled");
+            }
+
+            // Step 3: no enrollments, so now it is safe to delete
+            let sql = "DELETE FROM course WHERE course_id = ?";
+
+            con.query(sql, [req.params.id], function(err, result) {
+
+                if (err) {
+                    return res.status(500).send("Database error");
+                }
+
+                res.send("Course deleted successfully");
+            });
+        });
+    });
+});
+
+
+// ===== ENROLLMENT SERVICE =====
+
+// GET - Return all enrollments
+app.get('/api/enrollments', (req, res) => {
+
+    // Select every row in the enrollment table
+    let sql = "SELECT * FROM enrollment";
+
+    con.query(sql, function(err, result) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        // Send the full list as JSON ([] if the table is empty)
+        res.send(result);
+    });
+});
+
+// GET - Return one enrollment by enrollment ID
+app.get('/api/enrollments/:id', (req, res) => {
+
+    // SQL query to find the enrollment with this ID
+    let sql = "SELECT * FROM enrollment WHERE enrollment_id = ?";
+
+    con.query(sql, [req.params.id], function(err, result) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        // If it is empty, no enrollment has this ID
+        if (result.length === 0) {
+            return res.status(404).send("Enrollment not found");
+        }
+
+        res.send(result[0]);
+    });
+});
+
+// GET - Return all courses for one student (student schedule view)
+app.get('/api/students/:id/courses', (req, res) => {
+
+    // Step 1: make sure the student exists
+    let checkSql = "SELECT * FROM student WHERE student_id = ?";
+
+    con.query(checkSql, [req.params.id], function(err, checkResult) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        if (checkResult.length === 0) {
+            return res.status(404).send("Student not found");
+        }
+
+        // Step 2: JOIN enrollment with student and course to show names instead of only IDs
+        let sql = "SELECT enrollment.enrollment_id, student.student_id, student.first_name, student.last_name, " +
+            "course.course_id, course.course_number, course.course_name " +
+            "FROM enrollment " +
+            "JOIN student ON enrollment.student_id = student.student_id " +
+            "JOIN course ON enrollment.course_id = course.course_id " +
+            "WHERE enrollment.student_id = ?";
+
+        con.query(sql, [req.params.id], function(err, result) {
+
+            if (err) {
+                return res.status(500).send("Database error");
+            }
+
+            // Send the student's courses ([] if the student has no enrollments)
+            res.send(result);
+        });
+    });
+});
+
+// GET - Return all students enrolled in one course (course roster view)
+app.get('/api/courses/:id/students', (req, res) => {
+
+    // Step 1: make sure the course exists
+    let checkSql = "SELECT * FROM course WHERE course_id = ?";
+
+    con.query(checkSql, [req.params.id], function(err, checkResult) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        if (checkResult.length === 0) {
+            return res.status(404).send("Course not found");
+        }
+
+        // Step 2: JOIN enrollment with student and course to show names instead of only IDs
+        let sql = "SELECT enrollment.enrollment_id, course.course_id, course.course_number, course.course_name, " +
+            "student.student_id, student.first_name, student.last_name, student.email " +
+            "FROM enrollment " +
+            "JOIN student ON enrollment.student_id = student.student_id " +
+            "JOIN course ON enrollment.course_id = course.course_id " +
+            "WHERE enrollment.course_id = ?";
+
+        con.query(sql, [req.params.id], function(err, result) {
+
+            if (err) {
+                return res.status(500).send("Database error");
+            }
+
+            // Send the course roster ([] if no students are enrolled)
+            res.send(result);
+        });
+    });
+});
+
+// GET - Return all students enrolled in the courses of one faculty member (faculty roster view)
+app.get('/api/faculty/:id/students', (req, res) => {
+
+    // Step 1: make sure the faculty member exists
     let checkSql = "SELECT * FROM faculty WHERE faculty_id = ?";
 
     con.query(checkSql, [req.params.id], function(err, checkResult) {
@@ -574,36 +763,212 @@ app.delete('/api/faculty/:id', (req, res) => {
             return res.status(500).send("Database error");
         }
 
-        // Stop here if no faculty member has this ID, so the DELETE never runs
         if (checkResult.length === 0) {
             return res.status(404).send("Faculty not found");
         }
 
-        // Step 2: Faculty Deletion Guard - check if the faculty member is assigned to any course
-        let courseSql = "SELECT * FROM course WHERE faculty_id = ?";
+        // Step 2: JOIN four tables: enrollment -> student, enrollment -> course -> faculty
+        // AS renames the faculty name columns so they do not overwrite the student name columns
+        let sql = "SELECT course.course_id, course.course_number, course.course_name, " +
+            "student.student_id, student.first_name, student.last_name, " +
+            "faculty.first_name AS faculty_first_name, faculty.last_name AS faculty_last_name " +
+            "FROM enrollment " +
+            "JOIN student ON enrollment.student_id = student.student_id " +
+            "JOIN course ON enrollment.course_id = course.course_id " +
+            "JOIN faculty ON course.faculty_id = faculty.faculty_id " +
+            "WHERE course.faculty_id = ?";
 
-        con.query(courseSql, [req.params.id], function(err, courseResult) {
+        con.query(sql, [req.params.id], function(err, result) {
 
             if (err) {
                 return res.status(500).send("Database error");
             }
 
-            // Block the delete if at least one course uses this faculty member
-            if (courseResult.length > 0) {
-                return res.status(400).send("Cannot delete faculty member: assigned to one or more courses");
+            // Send the faculty roster ([] if no students are enrolled in this faculty member's courses)
+            res.send(result);
+        });
+    });
+});
+
+// POST - Create a new enrollment (link a student to a course)
+app.post('/api/enrollments', (req, res) => {
+
+    // Validate the required fields
+    if (!req.body || !req.body.student_id || !req.body.course_id) {
+        return res.status(400).send("Student ID and course ID are required");
+    }
+
+    // Step 1: make sure the student exists
+    let studentSql = "SELECT * FROM student WHERE student_id = ?";
+
+    con.query(studentSql, [req.body.student_id], function(err, studentResult) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        if (studentResult.length === 0) {
+            return res.status(400).send("Student ID does not exist");
+        }
+
+        // Step 2: make sure the course exists
+        let courseSql = "SELECT * FROM course WHERE course_id = ?";
+
+        con.query(courseSql, [req.body.course_id], function(err, courseResult) {
+
+            if (err) {
+                return res.status(500).send("Database error");
             }
 
-            // Step 3: no courses assigned, so now it is safe to delete
-            let sql = "DELETE FROM faculty WHERE faculty_id = ?";
+            if (courseResult.length === 0) {
+                return res.status(400).send("Course ID does not exist");
+            }
 
-            con.query(sql, [req.params.id], function(err, result) {
+            // Step 3: make sure the student is not already enrolled in this course
+            let duplicateSql = "SELECT * FROM enrollment WHERE student_id = ? AND course_id = ?";
+
+            con.query(duplicateSql, [req.body.student_id, req.body.course_id], function(err, duplicateResult) {
 
                 if (err) {
                     return res.status(500).send("Database error");
                 }
 
-                res.send("Faculty deleted successfully");
+                // Block the enrollment if this student + course pair already exists
+                if (duplicateResult.length > 0) {
+                    return res.status(400).send("This student is already enrolled in this course");
+                }
+
+                // Step 4: everything is valid, so now it is safe to create the enrollment
+                // enrollment_id is not included because MySQL generates it automatically
+                let sql = "INSERT INTO enrollment (student_id, course_id) VALUES (?, ?)";
+
+                con.query(sql, [req.body.student_id, req.body.course_id], function(err, result) {
+
+                    if (err) {
+                        return res.status(500).send("Database error");
+                    }
+
+                    // Send status 201 (created) with the new enrollment
+                    res.status(201).send({
+                        enrollment_id: result.insertId,
+                        student_id: Number(req.body.student_id),
+                        course_id: Number(req.body.course_id)
+                    });
+                });
             });
+        });
+    });
+});
+
+// PUT - Update an existing enrollment by enrollment ID
+app.put('/api/enrollments/:id', (req, res) => {
+
+    // Validate the required fields
+    if (!req.body || !req.body.student_id || !req.body.course_id) {
+        return res.status(400).send("Student ID and course ID are required");
+    }
+
+    // Step 1: look for the enrollment first to make sure the ID exists
+    let checkSql = "SELECT * FROM enrollment WHERE enrollment_id = ?";
+
+    con.query(checkSql, [req.params.id], function(err, checkResult) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        if (checkResult.length === 0) {
+            return res.status(404).send("Enrollment not found");
+        }
+
+        // Step 2: make sure the student exists
+        let studentSql = "SELECT * FROM student WHERE student_id = ?";
+
+        con.query(studentSql, [req.body.student_id], function(err, studentResult) {
+
+            if (err) {
+                return res.status(500).send("Database error");
+            }
+
+            if (studentResult.length === 0) {
+                return res.status(400).send("Student ID does not exist");
+            }
+
+            // Step 3: make sure the course exists
+            let courseSql = "SELECT * FROM course WHERE course_id = ?";
+
+            con.query(courseSql, [req.body.course_id], function(err, courseResult) {
+
+                if (err) {
+                    return res.status(500).send("Database error");
+                }
+
+                if (courseResult.length === 0) {
+                    return res.status(400).send("Course ID does not exist");
+                }
+
+                // Step 4: make sure this student + course pair is not used by ANOTHER enrollment
+                let duplicateSql = "SELECT * FROM enrollment WHERE student_id = ? AND course_id = ?";
+
+                con.query(duplicateSql, [req.body.student_id, req.body.course_id], function(err, duplicateResult) {
+
+                    if (err) {
+                        return res.status(500).send("Database error");
+                    }
+
+                    // It is only a duplicate if the pair belongs to a different enrollment than the one being edited
+                    if (duplicateResult.length > 0 && duplicateResult[0].enrollment_id !== Number(req.params.id)) {
+                        return res.status(400).send("This student is already enrolled in this course");
+                    }
+
+                    // Step 5: everything is valid, so now it is safe to update
+                    let sql = "UPDATE enrollment SET student_id = ?, course_id = ? WHERE enrollment_id = ?";
+
+                    con.query(sql, [req.body.student_id, req.body.course_id, req.params.id], function(err, result) {
+
+                        if (err) {
+                            return res.status(500).send("Database error");
+                        }
+
+                        // Send back the updated enrollment information
+                        res.send({
+                            enrollment_id: Number(req.params.id),
+                            student_id: Number(req.body.student_id),
+                            course_id: Number(req.body.course_id)
+                        });
+                    });
+                });
+            });
+        });
+    });
+});
+
+// DELETE - Remove an enrollment by enrollment ID
+app.delete('/api/enrollments/:id', (req, res) => {
+
+    // Step 1: look for the enrollment first to make sure the ID exists
+    let checkSql = "SELECT * FROM enrollment WHERE enrollment_id = ?";
+
+    con.query(checkSql, [req.params.id], function(err, checkResult) {
+
+        if (err) {
+            return res.status(500).send("Database error");
+        }
+
+        if (checkResult.length === 0) {
+            return res.status(404).send("Enrollment not found");
+        }
+
+        // Step 2: the enrollment exists, so now it is safe to delete it
+        let sql = "DELETE FROM enrollment WHERE enrollment_id = ?";
+
+        con.query(sql, [req.params.id], function(err, result) {
+
+            if (err) {
+                return res.status(500).send("Database error");
+            }
+
+            res.send("Enrollment deleted successfully");
         });
     });
 });
