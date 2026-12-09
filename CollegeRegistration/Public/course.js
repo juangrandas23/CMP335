@@ -1,20 +1,20 @@
-// API endpoint and faculty collection
-const uri = '/api/faculty';
-let facultyMembers = [];
+// API endpoint and course collection
+const uri = '/api/courses';
+let courses = [];
 
-// GET - Get all faculty
-function getFaculty() {
+// GET - Get all courses
+function getCourses() {
     fetch(uri)
         .then(response => {
-            if (!response.ok) throw new Error('Unable to get faculty');
+            if (!response.ok) throw new Error('Unable to get courses');
             return response.json();
         })
-        .then(data => displayFaculty(data))
+        .then(data => displayCourses(data))
         .catch(error => console.error(error));
 }
 
-// GET by ID - Find one faculty member
-function findFaculty(event) {
+// GET by ID - Find one course
+function findCourse(event) {
     event.preventDefault();
 
     // Get the ID from the search form
@@ -25,97 +25,130 @@ function findFaculty(event) {
     result.textContent = '';
 
     if (!id) {
+        alert('Please enter a course ID');
+        return;
+    }
+
+    // Ask the API for the course with this ID
+    fetch(`${uri}/${id}`)
+        .then(response => {
+            // A 404 (ID does not exist) makes response.ok false and jumps to catch
+            if (!response.ok) throw new Error('Course not found');
+            return response.json();
+        })
+        .then(course => {
+            // Show the course found
+            result.textContent = 'ID ' + course.course_id + ': ' +
+                course.course_number + ' - ' + course.course_name +
+                ' (Faculty ID ' + course.faculty_id + ', Limit ' + course.enrollment_limit + ')';
+        })
+        .catch(error => {
+            console.error(error);
+            result.textContent = 'Course not found';
+        });
+}
+
+// GET by Faculty ID - Show the schedule of one faculty member
+function findFacultyCourses(event) {
+    event.preventDefault();
+
+    // Get the faculty ID from the schedule form
+    const id = document.getElementById('schedule-faculty-id').value.trim();
+    const message = document.getElementById('schedule-message');
+
+    // Clear the previous schedule
+    message.textContent = '';
+    document.getElementById('schedule').innerHTML = '';
+
+    if (!id) {
         alert('Please enter a faculty ID');
         return;
     }
 
-    // Ask the API for the faculty member with this ID
-    fetch(`${uri}/${id}`)
+    // Ask the API for the courses of this faculty member (with the faculty name)
+    fetch(`/api/faculty/${id}/courses`)
         .then(response => {
-            // A 404 (ID does not exist) makes response.ok false and jumps to catch
+            // A 404 (faculty ID does not exist) makes response.ok false and jumps to catch
             if (!response.ok) throw new Error('Faculty not found');
             return response.json();
         })
-        .then(member => {
-            // Show the faculty member found (or "No email" if the email is null)
-            result.textContent = 'ID ' + member.faculty_id + ': ' +
-                member.first_name + ' ' + member.last_name +
-                ' - ' + (member.email || 'No email');
-        })
+        .then(data => displaySchedule(data))
         .catch(error => {
             console.error(error);
-            result.textContent = 'Faculty not found';
+            message.textContent = 'Faculty not found';
         });
 }
 
-// POST - Add a new faculty member
-function addFaculty(event) {
+// POST - Add a new course
+function addCourse(event) {
     event.preventDefault();
 
     // Get values from the add form
-    const member = {
-        last_name: document.getElementById('add-last-name').value.trim(),
-        first_name: document.getElementById('add-first-name').value.trim(),
-        email: document.getElementById('add-email').value.trim()
+    const course = {
+        course_number: document.getElementById('add-course-number').value.trim(),
+        course_name: document.getElementById('add-course-name').value.trim(),
+        faculty_id: document.getElementById('add-faculty-id').value.trim(),
+        enrollment_limit: document.getElementById('add-enrollment-limit').value.trim()
     };
 
-    // Last name and first name are required (email is optional)
-    if (!member.last_name || !member.first_name) {
-        alert('Please enter the last name and first name');
+    // All four fields are required
+    if (!course.course_number || !course.course_name || !course.faculty_id || !course.enrollment_limit) {
+        alert('Please complete all fields');
         return;
     }
 
-    // Send the new faculty member to the API
+    // Send the new course to the API
     fetch(uri, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify(member)
+        body: JSON.stringify(course)
     })
         .then(response => {
-            if (!response.ok) throw new Error('Unable to add faculty');
+            if (!response.ok) throw new Error('Unable to add course');
             document.getElementById('add-form').reset();
-            getFaculty();
+            getCourses();
         })
         .catch(error => {
             console.error(error);
-            alert('Error adding faculty');
+            // The most common cause is a faculty ID that does not exist (400 from the API)
+            alert('Error adding course (check that the faculty ID exists)');
         });
 }
 
-// Show the edit form with the selected faculty member
-function editFaculty(id) {
-    const member = facultyMembers.find(f => f.faculty_id === id);
+// Show the edit form with the selected course
+function editCourse(id) {
+    const course = courses.find(c => c.course_id === id);
 
-    if (!member) return;
+    if (!course) return;
 
-    document.getElementById('edit-id').value = member.faculty_id;
-    document.getElementById('edit-last-name').value = member.last_name;
-    document.getElementById('edit-first-name').value = member.first_name;
-
-    // Leave the field empty instead of showing "null" (email is optional)
-    document.getElementById('edit-email').value = member.email || '';
+    document.getElementById('edit-id').value = course.course_id;
+    document.getElementById('edit-course-number').value = course.course_number;
+    document.getElementById('edit-course-name').value = course.course_name;
+    document.getElementById('edit-faculty-id').value = course.faculty_id;
+    document.getElementById('edit-enrollment-limit').value = course.enrollment_limit;
 
     document.getElementById('edit-section').style.display = 'block';
 }
 
-// PUT - Update an existing faculty member
-function updateFaculty(event) {
+// PUT - Update an existing course
+function updateCourse(event) {
     event.preventDefault();
 
     const id = document.getElementById('edit-id').value;
 
     // Get updated values from the edit form
-    const member = {
-        last_name: document.getElementById('edit-last-name').value.trim(),
-        first_name: document.getElementById('edit-first-name').value.trim(),
-        email: document.getElementById('edit-email').value.trim()
+    const course = {
+        course_number: document.getElementById('edit-course-number').value.trim(),
+        course_name: document.getElementById('edit-course-name').value.trim(),
+        faculty_id: document.getElementById('edit-faculty-id').value.trim(),
+        enrollment_limit: document.getElementById('edit-enrollment-limit').value.trim()
     };
 
-    // Last name and first name are required (email is optional)
-    if (!member.last_name || !member.first_name) {
-        alert('Please enter the last name and first name');
+    // All four fields are required
+    if (!course.course_number || !course.course_name || !course.faculty_id || !course.enrollment_limit) {
+        alert('Please complete all fields');
         return;
     }
 
@@ -125,38 +158,38 @@ function updateFaculty(event) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify(member)
+        body: JSON.stringify(course)
     })
         .then(response => {
-            if (!response.ok) throw new Error('Unable to update faculty');
+            if (!response.ok) throw new Error('Unable to update course');
             closeEdit();
-            getFaculty();
+            getCourses();
         })
         .catch(error => {
             console.error(error);
-            alert('Error updating faculty');
+            alert('Error updating course (check that the faculty ID exists)');
         });
 }
 
-// DELETE - Remove a faculty member
-function deleteFaculty(id) {
+// DELETE - Remove a course
+function deleteCourse(id) {
     fetch(`${uri}/${id}`, {
         method: 'DELETE'
     })
         .then(response => {
-            if (!response.ok) throw new Error('Unable to delete faculty');
+            if (!response.ok) throw new Error('Unable to delete course');
 
-            // Close the edit form if the deleted faculty member was being edited
+            // Close the edit form if the deleted course was being edited
             if (document.getElementById('edit-id').value === String(id)) {
                 closeEdit();
             }
 
-            getFaculty();
+            getCourses();
         })
         .catch(error => {
             console.error(error);
-            // The most common cause is the Faculty Deletion Guard (faculty assigned to a course)
-            alert('Error deleting faculty (the faculty member may be assigned to a course)');
+            // The most common cause is the delete guard (students enrolled in the course)
+            alert('Error deleting course (students may be enrolled in this course)');
         });
 }
 
@@ -166,48 +199,77 @@ function closeEdit() {
     document.getElementById('edit-form').reset();
 }
 
-// Display faculty in the HTML table
-function displayFaculty(data) {
-    const table = document.getElementById('faculty');
+// Display the schedule of one faculty member in the schedule table
+function displaySchedule(data) {
+    const table = document.getElementById('schedule');
+    const message = document.getElementById('schedule-message');
 
     // Clear previous table rows
     table.innerHTML = '';
 
-    // Create a row for each faculty member
-    data.forEach(member => {
+    // The faculty member exists but has no courses
+    if (data.length === 0) {
+        message.textContent = 'This faculty member has no courses assigned';
+        return;
+    }
+
+    // Every row has the same faculty name, so we can read it from the first one
+    message.textContent = 'Schedule for ' + data[0].first_name + ' ' + data[0].last_name;
+
+    // Create a row for each course
+    data.forEach(course => {
         const row = table.insertRow();
 
-        row.insertCell(0).textContent = member.faculty_id;
-        row.insertCell(1).textContent = member.last_name;
-        row.insertCell(2).textContent = member.first_name;
+        row.insertCell(0).textContent = course.course_id;
+        row.insertCell(1).textContent = course.course_number;
+        row.insertCell(2).textContent = course.course_name;
+        row.insertCell(3).textContent = course.enrollment_limit;
+        row.insertCell(4).textContent = course.first_name + ' ' + course.last_name;
+    });
+}
 
-        // Show an empty cell instead of "null" when there is no email
-        row.insertCell(3).textContent = member.email || '';
+// Display courses in the HTML table
+function displayCourses(data) {
+    const table = document.getElementById('courses');
+
+    // Clear previous table rows
+    table.innerHTML = '';
+
+    // Create a row for each course
+    data.forEach(course => {
+        const row = table.insertRow();
+
+        row.insertCell(0).textContent = course.course_id;
+        row.insertCell(1).textContent = course.course_number;
+        row.insertCell(2).textContent = course.course_name;
+        row.insertCell(3).textContent = course.faculty_id;
+        row.insertCell(4).textContent = course.enrollment_limit;
 
         // Add Edit and Delete buttons
-        const actions = row.insertCell(4);
+        const actions = row.insertCell(5);
 
         const editButton = document.createElement('button');
         editButton.textContent = 'Edit';
-        editButton.onclick = () => editFaculty(member.faculty_id);
+        editButton.onclick = () => editCourse(course.course_id);
 
         const deleteButton = document.createElement('button');
         deleteButton.textContent = 'Delete';
-        deleteButton.onclick = () => deleteFaculty(member.faculty_id);
+        deleteButton.onclick = () => deleteCourse(course.course_id);
 
         actions.appendChild(editButton);
         actions.appendChild(deleteButton);
     });
 
-    // Save the latest faculty collection
-    facultyMembers = data;
+    // Save the latest course collection
+    courses = data;
 }
 
 // Connect the forms and buttons
-document.getElementById('search-form').addEventListener('submit', findFaculty);
-document.getElementById('add-form').addEventListener('submit', addFaculty);
-document.getElementById('edit-form').addEventListener('submit', updateFaculty);
+document.getElementById('search-form').addEventListener('submit', findCourse);
+document.getElementById('schedule-form').addEventListener('submit', findFacultyCourses);
+document.getElementById('add-form').addEventListener('submit', addCourse);
+document.getElementById('edit-form').addEventListener('submit', updateCourse);
 document.getElementById('cancel-button').addEventListener('click', closeEdit);
 
-// Load faculty when the page opens
-getFaculty();
+// Load courses when the page opens
+getCourses();
