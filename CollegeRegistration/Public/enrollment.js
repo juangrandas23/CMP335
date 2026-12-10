@@ -347,10 +347,14 @@ function displayEnrollments(data) {
 
         const editButton = document.createElement('button');
         editButton.textContent = 'Edit';
+        // Bootstrap classes: small blue outline button with a little space on the right
+        editButton.className = 'btn btn-sm btn-outline-primary me-1';
         editButton.onclick = () => editEnrollment(enrollment.enrollment_id);
 
         const deleteButton = document.createElement('button');
         deleteButton.textContent = 'Delete';
+        // Bootstrap classes: small red outline button
+        deleteButton.className = 'btn btn-sm btn-outline-danger';
         deleteButton.onclick = () => deleteEnrollment(enrollment.enrollment_id);
 
         actions.appendChild(editButton);
